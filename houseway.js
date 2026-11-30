@@ -161,6 +161,7 @@
     }
     res.jokerNote = !hasJoker ? null
       : res.jokerAsAce ? 'Joker plays as an Ace (the Ace + big-pair exception would foul the hand).'
+      : res.jokerAsTrips ? 'Joker completes three of a kind in the high hand.'
       : sf ? 'Joker is wild: it completes a straight/flush/straight flush.'
       : 'Joker plays as an Ace (no straight/flush possible).';
     res.hasSF = sf;
@@ -203,6 +204,18 @@
     const trips = natCounts.some(x => x[1] === 3);
     const pairs = natCounts.filter(x => x[1] === 2).map(x => x[0]);
 
+    if (hasJoker && pairs.length === 2 && valid.length) {
+      const lowRank = pairs[1];
+      const splits = SPLITS.filter(([i, j]) =>
+        !cards[i].joker && !cards[j].joker &&
+        cards[i].rank === lowRank && cards[j].rank === lowRank);
+      if (splits.length) return {
+        category: 'Straight/Flush with Full House',
+        rule: 'Put the lower pair in the low hand according to the Full House strategy; use the Joker to make trips from the higher pair.',
+        splits,
+        jokerAsTrips: true
+      };
+    }
     if (hasJoker && nAces === 2) {
       // Better-low-hand rule applies here too: the pair of Aces goes low when it
       // leaves a straight/flush high; otherwise one Ace plus the highest other card.
@@ -299,6 +312,8 @@
     if (fits.length && flush) return `Joker = ${fits.map(rn).join(' or ')} of ${sym[nat[0].suit]} (completes the straight flush)`;
     if (fits.length) return `Joker = ${fits.map(rn).join(' or ')} (completes the straight)`;
     if (flush) return `Joker = any ${sym[nat[0].suit]} (completes the flush)`;
+    const pair = groupsOf(natRanks).find(x => x[1] === 2);
+    if (pair) return `Joker = ${rn(pair[0])} (completes three of a kind)`;
     return 'Joker = Ace';
   }
 
@@ -307,6 +322,7 @@
   const EXCEPTION_CATEGORIES = new Set([
     'Two Pair',
     'Straight/Flush with Two Pair',
+    'Straight/Flush with Full House',
     'Straight/Flush with One Pair',
     'Straight/Flush with One Pair (Ace + big pair exception)',
     'Three of a Kind (Aces)',
