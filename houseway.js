@@ -1,7 +1,7 @@
 /* Pai Gow Poker houseway engine (per "Pai Gow Poker Houseway Rules.pdf").
  * Card: {id, rank 2..14 (A=14), suit 'S'|'H'|'D'|'C', joker:boolean}
- * Joker: completes a straight / flush / straight flush if that is possible
- * anywhere in the 7 cards; otherwise it is an Ace. If using the Joker for the
+ * Joker: completes a straight / flush / straight flush in the high hand;
+ * otherwise it is an Ace. If using the Joker for the
  * straight/flush would foul the hand (low outranks high), it plays as an Ace
  * and the whole hand is re-evaluated as an ordinary hand.
  * When more than one of a straight / flush / straight flush is possible in the
@@ -159,13 +159,14 @@
     } else {
       res = solveSF(cards);
     }
-    res.jokerNote = !hasJoker ? null
-      : res.jokerAsAce ? 'Joker plays as an Ace (the Ace + big-pair exception would foul the hand).'
-      : res.jokerAsTrips ? 'Joker completes three of a kind in the high hand.'
-      : sf ? 'Joker is wild: it completes a straight/flush/straight flush.'
-      : 'Joker plays as an Ace (no straight/flush possible).';
     res.hasSF = sf;
     if (!res.splits.length) throw new Error('No accepted split');
+    const split = res.splits[0];
+    const high = cards.filter((_, k) => !split.includes(k));
+    res.jokerNote = !hasJoker ? null
+      : res.jokerAsAce ? 'Joker plays as an Ace (the Ace + big-pair exception would foul the hand).'
+      : high.some(c => c.joker) && isSF5(high) ? 'Joker completes a straight/flush/straight flush.'
+      : 'Joker plays as an Ace.';
     return res;
   }
 
@@ -204,16 +205,15 @@
     const trips = natCounts.some(x => x[1] === 3);
     const pairs = natCounts.filter(x => x[1] === 2).map(x => x[0]);
 
-    if (hasJoker && pairs.length === 2 && valid.length) {
+    if (hasJoker && pairs.length === 2 && pairs[0] === 14 && valid.length) {
       const lowRank = pairs[1];
       const splits = SPLITS.filter(([i, j]) =>
         !cards[i].joker && !cards[j].joker &&
         cards[i].rank === lowRank && cards[j].rank === lowRank);
       if (splits.length) return {
         category: 'Straight/Flush with Full House',
-        rule: 'Put the lower pair in the low hand according to the Full House strategy; use the Joker to make trips from the higher pair.',
-        splits,
-        jokerAsTrips: true
+        rule: 'Put the lower pair in the low hand according to the Full House strategy; the Joker plays as an Ace to make three Aces.',
+        splits
       };
     }
     if (hasJoker && nAces === 2) {
@@ -312,8 +312,6 @@
     if (fits.length && flush) return `Joker = ${fits.map(rn).join(' or ')} of ${sym[nat[0].suit]} (completes the straight flush)`;
     if (fits.length) return `Joker = ${fits.map(rn).join(' or ')} (completes the straight)`;
     if (flush) return `Joker = any ${sym[nat[0].suit]} (completes the flush)`;
-    const pair = groupsOf(natRanks).find(x => x[1] === 2);
-    if (pair) return `Joker = ${rn(pair[0])} (completes three of a kind)`;
     return 'Joker = Ace';
   }
 
