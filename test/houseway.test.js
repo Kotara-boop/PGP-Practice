@@ -19,6 +19,18 @@ function checkLow(cards, split, ids) {
 }
 
 {
+  const cards = hand(['JK', '14C', '13C', '13H', '12C', '11C', '11D']);
+  const result = houseway.solve(cards);
+  assert(result.category === 'Three Pair', result.category);
+  for (const split of result.splits) {
+    checkLow(cards, split, ['JK', '14C']);
+    assert(houseway.name5(houseway.eval5(houseway.describeSplit(cards, split).high)) === 'Two Pair, Kings and Jacks', 'Expected Kings and Jacks high');
+    assert(houseway.jokerRole(cards, split) === 'Joker = Ace (it is in the low hand)', 'Joker must play as an Ace');
+  }
+  assert(result.jokerNote === 'Joker plays as an Ace.', result.jokerNote);
+}
+
+{
   const cards = hand(['12C', '7C', '10C', 'JK', '4C', '12H', '10H']);
   const result = houseway.solve(cards);
   assert(result.category === 'Straight/Flush with Two Pair', result.category);

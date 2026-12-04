@@ -227,6 +227,11 @@
       if (c.length) return { category: 'Straight/Flush with Three of a Kind', rule: 'Put the highest pair in the low hand (Full House strategy); keep the complete straight/flush in the high hand.', splits: c };
     }
     if (pairs.length >= 2) {
+      if (hasJoker && nAces === 1) {
+        const vals = cards.map(c => rv(c, 14));
+        const t = ordinaryTarget(vals);
+        return { category: t.category, rule: t.rule, splits: byValues(t.lowValues) };
+      }
       // Joker kept as a distinct top card so it can't pair with a natural Ace.
       const vals = cards.map(c => rv(c, 14.5));
       const g = groupsOf(vals);
